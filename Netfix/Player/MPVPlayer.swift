@@ -2,6 +2,7 @@ import Foundation
 import AppKit
 import SwiftUI
 import Libmpv
+import IOKit.pwr_mgt
 
 /// The layer mpv draws into.
 ///
@@ -41,6 +42,28 @@ final class MetalLayer: CAMetalLayer {
             }
         }
     }
+}
+
+/// Tells macOS that someone is watching, so the screen neither dims nor sleeps and the screen
+/// saver stays away. Held only while a film is actually running; a paused film lets the Mac rest.
+final class DisplaySleepGuard {
+    private var assertion: IOPMAssertionID = 0
+    private var held = false
+
+    func set(_ on: Bool) {
+        guard on != held else { return }
+        if on {
+            let result = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                                                     IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                                     "Netfix is playing a film" as CFString, &assertion)
+            held = result == kIOReturnSuccess
+        } else {
+            IOPMAssertionRelease(assertion)
+            held = false
+        }
+    }
+
+    deinit { set(false) }
 }
 
 struct PlayerTrack: Identifiable, Hashable {
@@ -83,18 +106,18 @@ struct PlayerTrack: Identifiable, Hashable {
 
 /// Thin Swift wrapper around one libmpv instance that draws into a Metal layer.
 final class MPVPlayer: ObservableObject {
-    @Published var isPaused = false
+    @Published var isPaused = false { didSet { updateSleepGuard() } }
     @Published var position: Double = 0
     @Published var duration: Double = 0
     @Published var isBuffering = false
-    @Published var isLoading = true
+    @Published var isLoading = true { didSet { updateSleepGuard() } }
     @Published var audioTracks: [PlayerTrack] = []
     @Published var subtitleTracks: [PlayerTrack] = []
     @Published var subDelay: Double = 0
     @Published var subScale: Double = 1
     @Published var volume: Double = 100
     @Published var isMuted = false
-    @Published var errorMessage: String?
+    @Published var errorMessage: String? { didSet { updateSleepGuard() } }
     /// Bytes per second read from the disk or the network, averaged over the last few seconds.
     @Published var readSpeed: Double = 0
     /// Seconds of film already read ahead of the playhead.
@@ -111,6 +134,7 @@ final class MPVPlayer: ObservableObject {
     private var endReported = false
     private var speedSamples: [Double] = []
     private var aspectNudged = false
+    private let sleepGuard = DisplaySleepGuard()
 
     init(volume: Double, subtitleScale: Double = 1) {
         self.volume = volume
@@ -195,8 +219,13 @@ final class MPVPlayer: ObservableObject {
     func shutdown() {
         guard let handle = mpv else { return }
         mpv = nil
+        sleepGuard.set(false)
         mpv_set_wakeup_callback(handle, nil, nil)
         queue.async { mpv_terminate_destroy(handle) }
+    }
+
+    private func updateSleepGuard() {
+        sleepGuard.set(mpv != nil && !isPaused && !isLoading && errorMessage == nil)
     }
 
     // MARK: - Commands
