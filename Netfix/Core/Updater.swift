@@ -175,37 +175,54 @@ final class Updater {
     }
 
     private func download(_ url: URL) async throws -> URL {
-        let (bytes, response) = try await URLSession.shared.bytes(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw UpdateError.message("The download did not start.")
-        }
-        let expected = max(response.expectedContentLength, 1)
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("NetfixUpdate-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let file = dir.appendingPathComponent("Netfix.zip")
-        FileManager.default.createFile(atPath: file.path, contents: nil)
-        let handle = try FileHandle(forWritingTo: file)
-        defer { try? handle.close() }
 
-        var buffer = Data()
-        buffer.reserveCapacity(1 << 18)
-        var received: Int64 = 0
-        var lastShown = 0.0
-        for try await byte in bytes {
-            buffer.append(byte)
-            if buffer.count >= 1 << 18 {
-                try handle.write(contentsOf: buffer)
-                received += Int64(buffer.count)
-                buffer.removeAll(keepingCapacity: true)
-                let fraction = min(Double(received) / Double(expected), 1)
-                if fraction - lastShown >= 0.01 {
-                    lastShown = fraction
-                    phase = .downloading(fraction)
+        var observation: NSKeyValueObservation?
+        defer { observation?.invalidate() }
+        let shown = PercentBox()
+        return try await withCheckedThrowingContinuation { continuation in
+            let task = URLSession.shared.downloadTask(with: url) { temporary, response, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                    return
+                }
+                guard let temporary, (response as? HTTPURLResponse)?.statusCode == 200 else {
+                    continuation.resume(throwing: UpdateError.message("The download did not start."))
+                    return
+                }
+                do {
+                    // The system deletes its temporary file as soon as this handler returns.
+                    try FileManager.default.moveItem(at: temporary, to: file)
+                    continuation.resume(returning: file)
+                } catch {
+                    continuation.resume(throwing: error)
                 }
             }
+            observation = task.progress.observe(\.fractionCompleted) { progress, _ in
+                let fraction = progress.fractionCompleted
+                guard shown.advance(to: Int(fraction * 100)) else { return }
+                Task { @MainActor in
+                    if case .downloading = self.phase { self.phase = .downloading(fraction) }
+                }
+            }
+            task.resume()
         }
-        try handle.write(contentsOf: buffer)
-        return file
+    }
+
+    /// Lets the progress callback, which fires for every chunk, report only whole-percent steps.
+    private final class PercentBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var last = -1
+
+        func advance(to percent: Int) -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            guard percent > last else { return false }
+            last = percent
+            return true
+        }
     }
 
     /// Unzips next to the download and makes sure the result is a properly signed Netfix of the
