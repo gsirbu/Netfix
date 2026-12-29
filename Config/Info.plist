@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NetfixUpdateRepository</key>
+	<string>gsirbu/Netfix</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Netfix looks for shared disks on your home network so it can find your movies.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_smb._tcp</string>
+	</array>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Netfix reads your movies from the network disk.</string>
+	<key>NSFileProviderDomainUsageDescription</key>
+	<string>Netfix keeps its settings and watch progress in iCloud Drive so your Macs stay in step.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Netfix reads your movies from external disks.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>
