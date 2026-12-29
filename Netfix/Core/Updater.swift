@@ -29,6 +29,13 @@ final class Updater {
 
     @ObservationIgnored private var assetURL: URL?
     @ObservationIgnored private var timer: Timer?
+    /// Keeps nothing on disk, so a check never answers from an earlier, outdated reply.
+    @ObservationIgnored private let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        return URLSession(configuration: configuration)
+    }()
 
     private init() {
         let info = Bundle.main.infoDictionary ?? [:]
@@ -82,9 +89,9 @@ final class Updater {
         do {
             var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!)
             request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
             request.timeoutInterval = 20
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await session.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             lastChecked = Date()
             if status == 404 {
@@ -167,6 +174,7 @@ final class Updater {
                 throw error
             }
             try? FileManager.default.removeItem(at: old)
+            try? FileManager.default.removeItem(at: zip.deletingLastPathComponent())
 
             relaunch(target)
         } catch {
@@ -183,7 +191,7 @@ final class Updater {
         defer { observation?.invalidate() }
         let shown = PercentBox()
         return try await withCheckedThrowingContinuation { continuation in
-            let task = URLSession.shared.downloadTask(with: url) { temporary, response, error in
+            let task = session.downloadTask(with: url) { temporary, response, error in
                 if let error {
                     continuation.resume(throwing: error)
                     return
