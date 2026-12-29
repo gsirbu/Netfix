@@ -19,6 +19,25 @@ xcodebuild -project Netfix.xcodeproj -scheme Netfix -configuration Release \
 
 rm -rf build/Netfix.app
 cp -R build/DerivedData/Build/Products/Release/Netfix.app build/Netfix.app
+
+# Sign with Netfix's own certificate, so every version is the same app to macOS and its
+# permission questions (network disk, local network) are asked once, not after each update.
+# The certificate lives outside the repository, in a keychain of its own; without it the build
+# stays ad-hoc signed and macOS asks again for each new version.
+SIGNING="$HOME/Library/Application Support/Netfix Signing"
+KEYCHAIN="$SIGNING/netfix-signing.keychain-db"
+if [ -f "$KEYCHAIN" ] && [ -f "$SIGNING/password" ] && [ -f "$SIGNING/cert.pem" ]; then
+  IDENTITY="$(openssl x509 -in "$SIGNING/cert.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')"
+  security unlock-keychain -p "$(cat "$SIGNING/password")" "$KEYCHAIN"
+  for framework in build/Netfix.app/Contents/Frameworks/*.framework; do
+    codesign --force --sign "$IDENTITY" --keychain "$KEYCHAIN" --timestamp=none "$framework" 2>/dev/null
+  done
+  codesign --force --sign "$IDENTITY" --keychain "$KEYCHAIN" --timestamp=none build/Netfix.app 2>/dev/null
+  codesign --verify --deep --strict build/Netfix.app
+  echo "Signed: Netfix Self-Signed"
+else
+  echo "Not signed with the Netfix certificate (none in $SIGNING): ad-hoc build."
+fi
 echo "Built: $(pwd)/build/Netfix.app ($VERSION)"
 
 case "$1" in

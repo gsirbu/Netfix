@@ -10,6 +10,8 @@ enum Theme {
     static let secondaryText = Color.white.opacity(0.62)
     static let tertiaryText = Color.white.opacity(0.4)
     static let sidePadding: CGFloat = 48
+    /// Room above the top bar for the window's close, minimise and zoom buttons.
+    static let topBarInset: CGFloat = 18
 }
 
 enum MainTab: String, CaseIterable, Identifiable {

@@ -16,6 +16,8 @@ final class AppSettings {
     var autoDownloadSubtitles: Bool { didSet { save("autoDownloadSubtitles", autoDownloadSubtitles) } }
     var autoPlayNextEpisode: Bool { didSet { save("autoPlayNextEpisode", autoPlayNextEpisode) } }
     var volume: Double { didSet { save("volume", volume) } }
+    /// 1 is the normal subtitle size. Kept per Mac, since screens differ.
+    var subtitleScale: Double { didSet { save("subtitleScale", subtitleScale) } }
 
     let deviceID: String
     let deviceName: String
@@ -43,6 +45,7 @@ final class AppSettings {
         autoDownloadSubtitles = d.object(forKey: "autoDownloadSubtitles") as? Bool ?? true
         autoPlayNextEpisode = d.object(forKey: "autoPlayNextEpisode") as? Bool ?? true
         volume = d.object(forKey: "volume") as? Double ?? 100
+        subtitleScale = d.object(forKey: "subtitleScale") as? Double ?? 1
 
         if let existing = d.string(forKey: "deviceID") {
             deviceID = existing

@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import Observation
+import Security
 
 /// Finds newer versions of Netfix among the releases of its GitHub repository and installs them in
 /// place: download the zip, check it really is Netfix, swap the app bundle, start the new one.
@@ -250,8 +251,49 @@ final class Updater {
         guard found == version else {
             throw UpdateError.message("The download is version \(found), not \(version).")
         }
-        try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])
+        try verifySignature(of: app)
         return app
+    }
+
+    /// The download must be intact and, when this copy is signed with a certificate, signed with
+    /// the same one: that is what makes it "the same app" to macOS, and what keeps a zip from
+    /// anywhere else from being installed as an update.
+    private nonisolated static func verifySignature(of app: URL) throws {
+        var candidate: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(app as CFURL, [], &candidate) == errSecSuccess, let candidate else {
+            throw UpdateError.message("The download could not be checked.")
+        }
+
+        var requirement: SecRequirement?
+        var running: SecCode?
+        var runningStatic: SecStaticCode?
+        if SecCodeCopySelf([], &running) == errSecSuccess, let running,
+           SecCodeCopyStaticCode(running, [], &runningStatic) == errSecSuccess, let runningStatic {
+            var information: CFDictionary?
+            SecCodeCopySigningInformation(runningStatic, SecCSFlags(rawValue: kSecCSSigningInformation), &information)
+            let flags = (information as? [String: Any])?[kSecCodeInfoFlags as String] as? UInt32 ?? 0
+            // An ad-hoc copy has no signer to compare with; its requirement is just its own hash.
+            if flags & SecCodeSignatureFlags.adhoc.rawValue == 0 {
+                SecCodeCopyDesignatedRequirement(runningStatic, [], &requirement)
+            }
+        }
+
+        let checks = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
+        let status = SecStaticCodeCheckValidity(candidate, checks, requirement)
+        guard status == errSecSuccess else {
+            let reason = SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"
+            throw UpdateError.message("The download is not a valid copy of Netfix (\(reason)).")
+        }
+    }
+
+    /// For the `--verify-update` diagnostic mode.
+    nonisolated static func verificationResult(for app: URL) -> String {
+        do {
+            try verifySignature(of: app)
+            return "accepted"
+        } catch {
+            return "refused: \(error.localizedDescription)"
+        }
     }
 
     private nonisolated static func run(_ tool: String, _ arguments: [String]) throws {

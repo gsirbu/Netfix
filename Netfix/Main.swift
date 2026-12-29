@@ -122,6 +122,10 @@ enum Diagnostics {
             }
             semaphore.wait()
             return true
+        case "--verify-update":
+            // Checks an app bundle the way the updater would before installing it.
+            print(Updater.verificationResult(for: URL(fileURLWithPath: value)))
+            return true
         case "--selftest":
             SelfTest.run()
             return true

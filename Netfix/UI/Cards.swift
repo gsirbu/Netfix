@@ -241,15 +241,10 @@ struct ShelfRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(row.name)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.white)
-                Text("\(row.titles.count)")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.tertiaryText)
-            }
-            .padding(.horizontal, Theme.sidePadding)
+            Text(row.name)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, Theme.sidePadding)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 16) {

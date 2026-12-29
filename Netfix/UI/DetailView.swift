@@ -42,9 +42,9 @@ struct DetailView: View {
             .buttonStyle(IconButtonStyle())
             .keyboardShortcut(.cancelAction)
             .help("Back")
-            // In a window the button sits beside the traffic lights; full screen has none.
-            .padding(.leading, isFullScreen ? Theme.sidePadding : 92)
-            .padding(.top, isFullScreen ? 24 : 14)
+            // On the same line as the poster; in a window it sits just under the traffic lights.
+            .padding(.leading, Theme.sidePadding)
+            .padding(.top, isFullScreen ? 24 : 36)
         }
         .trackFullScreen($isFullScreen)
         .sheet(isPresented: $showSubtitles) {

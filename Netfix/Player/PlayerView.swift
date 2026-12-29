@@ -7,7 +7,8 @@ struct PlayerView: View {
 
     @Environment(Library.self) private var library
     @Environment(Navigator.self) private var nav
-    @StateObject private var player = MPVPlayer(volume: AppSettings.shared.volume)
+    @StateObject private var player = MPVPlayer(volume: AppSettings.shared.volume,
+                                                subtitleScale: AppSettings.shared.subtitleScale)
 
     @State private var index: Int
     @State private var controlsVisible = true
@@ -163,11 +164,11 @@ struct PlayerView: View {
                     Button { player.seek(by: -10); bump() } label: {
                         Image(systemName: "gobackward.10").font(.system(size: 20, weight: .semibold))
                     }
-                    .help("Back 10 seconds (←)")
+                    .help("Back 10 seconds (← goes back 5)")
                     Button { player.seek(by: 10); bump() } label: {
                         Image(systemName: "goforward.10").font(.system(size: 20, weight: .semibold))
                     }
-                    .help("Forward 10 seconds (→)")
+                    .help("Forward 10 seconds (→ goes forward 5)")
 
                     HStack(spacing: 8) {
                         Button { player.toggleMute() } label: {
@@ -297,6 +298,22 @@ struct PlayerView: View {
                     .help("Show subtitles later (X)")
                 Button("Reset") { player.setSubDelay(0) }
                     .disabled(abs(player.subDelay) < 0.05)
+            }
+            .controlSize(.small)
+
+            HStack(spacing: 8) {
+                Text("Size").font(.system(size: 12))
+                Spacer()
+                Button { resizeSubtitles(to: player.subScale - 0.05) } label: { Image(systemName: "minus") }
+                    .help("Smaller subtitles (−)")
+                Text("\(Int((player.subScale * 100).rounded()))%")
+                    .font(.system(size: 12).monospacedDigit())
+                    .frame(width: 52)
+                Button { resizeSubtitles(to: player.subScale + 0.05) } label: { Image(systemName: "plus") }
+                    .help("Larger subtitles (+)")
+                Button("Reset") { resizeSubtitles(to: 1) }
+                    .disabled(abs(player.subScale - 1) < 0.01)
+                    .help("Normal size (0)")
             }
             .controlSize(.small)
 
@@ -518,6 +535,13 @@ struct PlayerView: View {
         (NSApp.keyWindow ?? NSApp.mainWindow)?.toggleFullScreen(nil)
     }
 
+    private func resizeSubtitles(to scale: Double) {
+        let value = min(max((scale * 20).rounded() / 20, 0.4), 3)
+        player.setSubScale(value)
+        AppSettings.shared.subtitleScale = value
+        show("Subtitle size \(Int((value * 100).rounded()))%")
+    }
+
     private func show(_ text: String) {
         toastTask?.cancel()
         withAnimation { toast = text }
@@ -536,8 +560,8 @@ struct PlayerView: View {
             if event.modifierFlags.contains(.command) { return event }
             switch event.keyCode {
             case 49: player.togglePause(); bump()                       // space
-            case 123: player.seek(by: event.modifierFlags.contains(.shift) ? -60 : -10); bump()   // ←
-            case 124: player.seek(by: event.modifierFlags.contains(.shift) ? 60 : 10); bump()     // →
+            case 123: player.seek(by: event.modifierFlags.contains(.shift) ? -60 : -5); bump()    // ←
+            case 124: player.seek(by: event.modifierFlags.contains(.shift) ? 60 : 5); bump()      // →
             case 126: player.setVolume(player.volume + 5); AppSettings.shared.volume = min(player.volume + 5, 100)
                 show("Volume \(Int(min(player.volume + 5, 100)))%")                               // ↑
             case 125: player.setVolume(player.volume - 5); AppSettings.shared.volume = max(player.volume - 5, 0)
@@ -552,6 +576,9 @@ struct PlayerView: View {
                 switch event.charactersIgnoringModifiers?.lowercased() {
                 case "f": toggleFullScreen()
                 case "m": player.toggleMute()
+                case "+", "=": resizeSubtitles(to: player.subScale + 0.05)
+                case "-", "_": resizeSubtitles(to: player.subScale - 0.05)
+                case "0": resizeSubtitles(to: 1)
                 case "z":
                     player.setSubDelay(player.subDelay - 0.1)
                     show(String(format: "Subtitles %+.1f s", player.subDelay - 0.1))

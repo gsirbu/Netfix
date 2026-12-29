@@ -91,6 +91,7 @@ final class MPVPlayer: ObservableObject {
     @Published var audioTracks: [PlayerTrack] = []
     @Published var subtitleTracks: [PlayerTrack] = []
     @Published var subDelay: Double = 0
+    @Published var subScale: Double = 1
     @Published var volume: Double = 100
     @Published var isMuted = false
     @Published var errorMessage: String?
@@ -111,8 +112,9 @@ final class MPVPlayer: ObservableObject {
     private var speedSamples: [Double] = []
     private var aspectNudged = false
 
-    init(volume: Double) {
+    init(volume: Double, subtitleScale: Double = 1) {
         self.volume = volume
+        self.subScale = subtitleScale
         layer.backgroundColor = NSColor.black.cgColor
         layer.framebufferOnly = true
         setup()
@@ -153,6 +155,7 @@ final class MPVPlayer: ObservableObject {
             ("demuxer-max-bytes", "256MiB"),
             ("demuxer-max-back-bytes", "64MiB"),
             ("sub-font-size", "46"),
+            ("sub-scale", String(subScale)),
             ("sub-border-size", "2.4"),
             ("sub-shadow-offset", "1"),
             ("sub-margin-y", "44"),
@@ -250,6 +253,14 @@ final class MPVPlayer: ObservableObject {
         var v = (value * 10).rounded() / 10
         guard let mpv else { return }
         mpv_set_property(mpv, "sub-delay", MPV_FORMAT_DOUBLE, &v)
+    }
+
+    /// 1 is the normal size; steps of 0.05 are small enough to land on what feels right.
+    func setSubScale(_ value: Double) {
+        var v = min(max((value * 20).rounded() / 20, 0.4), 3)
+        guard let mpv else { return }
+        mpv_set_property(mpv, "sub-scale", MPV_FORMAT_DOUBLE, &v)
+        DispatchQueue.main.async { self.subScale = v }
     }
 
     func addSubtitle(path: String, title: String, language: String?, select: Bool) {

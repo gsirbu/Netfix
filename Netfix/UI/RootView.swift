@@ -150,13 +150,15 @@ struct TopBar: View {
             .help("Settings")
         }
         .font(.system(size: 15, weight: .medium))
-        .padding(.leading, 92)
-        .padding(.trailing, Theme.sidePadding)
+        // The logo starts on the same line as the rows below it, so the bar sits just under the
+        // window's traffic lights instead of beside them.
+        .padding(.horizontal, Theme.sidePadding)
         .frame(height: 64)
+        .padding(.top, Theme.topBarInset)
         .background {
             LinearGradient(colors: [Theme.background, Theme.background.opacity(0.85), Theme.background.opacity(0)],
                            startPoint: .top, endPoint: .bottom)
-                .frame(height: 96)
+                .frame(height: 96 + Theme.topBarInset)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .allowsHitTesting(false)
         }
@@ -179,7 +181,7 @@ struct HomeView: View {
                         ShelfRow(row: row)
                     }
                 }
-                .padding(.top, 84)
+                .padding(.top, 84 + Theme.topBarInset)
                 .padding(.bottom, 48)
             }
         }
@@ -357,9 +359,6 @@ struct GridView<Controls: View>: View {
                 HStack(alignment: .center) {
                     Text(heading)
                         .font(.system(size: 26, weight: .bold))
-                    Text("\(titles.count)")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Theme.tertiaryText)
                     Spacer()
                     controls()
                 }
@@ -378,7 +377,7 @@ struct GridView<Controls: View>: View {
                 }
             }
             .padding(.horizontal, Theme.sidePadding)
-            .padding(.top, 92)
+            .padding(.top, 92 + Theme.topBarInset)
             .padding(.bottom, 48)
         }
     }
